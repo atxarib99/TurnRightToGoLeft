@@ -21,10 +21,8 @@ Python interpreter** and exposes two built-in modules to your script:
 - **`acsys`** — an enum module holding the constants you pass to
   `ac.getCarState`, e.g. `acsys.CS.SpeedKMH`.
 
-Neither module exists outside the game, so **you cannot run an app from a normal
-terminal** — there is no local execution and no unit test harness. You test by
-copying the app into AC and watching the in-game log/console. Treat the game as
-your only runtime.
+Both modules come from the game. For local tests, [acmock](../tools/acmock/)
+supplies stand-ins. Verify the app in AC with the in-game log and console.
 
 ### ⚠️ The interpreter: Python 3.3, and **no pip — ever**
 
@@ -60,9 +58,8 @@ In a real AC install, each app lives at:
 You enable it in-game under **Options → General → UI Modules**, then drag it onto
 the screen from the right-hand app sidebar.
 
-Several apps in this repo hardcode that Steam path when they read car data files
-(see `scrubometer.py:89` and `liftLag.py:7`). That's the canonical install
-location.
+The Steam library can be on any drive. From an installed app's directory
+(`apps/python/<app_name>`), the game root is three directories up.
 
 ### How this repo maps to that
 
@@ -154,7 +151,7 @@ fl, fr, rl, rr = ac.getCarState(0, acsys.CS.SlipRatio)   # 4-tuple per wheel
 - **3D vector** `(x, y, z)` — accelerations, velocities, world position.
 - **4D / per-wheel** `(FL, FR, RL, RR)` — anything tyre-related (slip, camber,
   temps, load). Note the wheel order used throughout this repo is **FL, FR, RL,
-  RR** (see `slipometer.py:104`, `scrubometer.py:197`).
+  RR** (see `slipometer.py:104`, `scrubometer.py:198`).
 
 On failure `getCarState` returns `0`. There's no exception — guard against zero
 where it matters.
@@ -343,7 +340,7 @@ ac.glColor4f(1, 0, 0, 0.5)     # color with alpha
 
 `ac.glQuad(x, y, w, h)` is used everywhere. A 1px-thick quad is a line, which is
 how every app draws outlines. The repeated `draw_box` helper (copy-pasted into
-`slipometer.py:88`, `scrubometer.py:152`, `liftLag.py:82`, `state_of_kachow.py:173`)
+`slipometer.py:88`, `scrubometer.py:153`, `liftLag.py:82`, `state_of_kachow.py:173`)
 is the idiom:
 
 ```python
@@ -426,8 +423,13 @@ pit stop should do to it.
 ### Reading the car's data files (.ini / .lut)
 
 Some physics constants aren't in telemetry at all — they live in the car's data
-files on disk. Build the path from `ac.getCarName(0)` and the hardcoded Steam
-install path, then parse:
+files on disk. Use the app's location to find the game root, then look up the
+current car by name.
+
+```python
+gameRoot = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+dataPath = os.path.join(gameRoot, "content", "cars", ac.getCarName(0), "data")
+```
 
 - `scrubometer.py:85` opens `…\content\cars\<car>\data\tyres.ini` and parses the
   `FRICTION_LIMIT_ANGLE` per compound. It wraps the open in `try/except
@@ -437,8 +439,8 @@ install path, then parse:
 - `liftLag.py:162` parses `.lut` lookup tables (`height_front_CL.lut`) which are
   `key|value` per line, into a dict, then linearly interpolates.
 
-This is powerful but brittle: it depends on the user's exact install path and on
-data being unpacked. Gate it behind try/except and degrade gracefully.
+To test both loaders in a temporary installation, run
+`python -m unittest tools.acmock.test_car_data` from the repo root.
 
 ### Persisting settings between sessions
 
@@ -477,7 +479,7 @@ is more robust — prefer it for new apps.
 Raw telemetry is jittery. `fuel_tracker.py:198` keeps a list of per-lap samples
 and averages only those within one standard deviation to throw out outlier laps
 (out-laps, mistakes). `iamspeedKMH.py` tracks rolling min/cur/max with simple
-comparisons. Decide how much history you keep and trim it (`scrubometer.py:211`
+comparisons. Decide how much history you keep and trim it (`scrubometer.py:212`
 caps its series to the pixel width and `pop(0)`s the oldest).
 
 ---
@@ -516,8 +518,8 @@ the folder/file names, so mismatches cause apps not to load.
 
 ## 8. Testing & deploying
 
-There is **no offline test path** — `ac`/`acsys` only exist in-game, and
-`sim_info` needs the running game's shared memory. The realistic loop is:
+The car-data tests above use acmock and synthetic telemetry. To check the
+app against the game's real telemetry and files, follow these steps.
 
 1. Copy your app folder into `…/assettocorsa/apps/python/<app>/`.
 2. Enable it under Options → General → UI Modules and restart AC if needed.
@@ -528,8 +530,8 @@ There is **no offline test path** — `ac`/`acsys` only exist in-game, and
    appear — check the log first.
 
 Static syntax/lint checks (`python -m py_compile`, a linter) are still worth
-running locally to catch typos before copying in, even though you can't execute
-the app. Just remember the `ac`/`acsys` imports will be unresolved off-game.
+running locally to catch typos before copying in. The `ac`/`acsys` imports
+require the game or mocks.
 
 ### Release
 
@@ -552,9 +554,8 @@ config, data files) — nothing outside `python/` ships.
 - [ ] `getCarState` returns `0` on failure and per-wheel values are
       `(FL, FR, RL, RR)`; lap/best times are in **milliseconds**;
       `RideHeight` is a `[front, rear]` pair.
-- [ ] Reading car data files: wrap in try/except, handle packed (`data.acd`) data,
-      expect the hardcoded Steam path
-      `C:\Program Files (x86)\Steam\steamapps\common\assettocorsa\`.
+- [ ] Resolve car data files from the game root and handle missing or packed
+      (`data.acd`) data.
 - [ ] Persisted/config files use `os.path.dirname(__file__)`-relative paths and
       live inside the app folder so they survive the release zip.
 - [ ] Copy the `log_to_file`/`log_to_console`/`log` trio — logging is your only

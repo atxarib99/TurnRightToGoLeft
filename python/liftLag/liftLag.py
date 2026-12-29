@@ -1,11 +1,11 @@
 import sys
+import os
 import ac
 import acsys
 
 appName = "liftLag"
 
-installPath = "C:\\Program Files (x86)\\Steam\\steamapps\\common\\assettocorsa\\"
-carPath = "content\\cars\\"
+gameRoot = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 possibleCars = ["ks_lamborghini_huracan_gt3", "bmw_z4_gt3", "ks_nissan_gtr_gt3", "ks_mercedes_amg_gt3"]
 
 #will auto find car on game launch
@@ -164,8 +164,10 @@ def loadCarInfo():
 
     max_val = 0
 
+    dataPath = os.path.join(gameRoot, "content", "cars", car, "data")
+
     #get front height mult file
-    heightToCLMultFront_file = open(installPath + carPath + car + "\\data\\height_front_CL.lut")
+    heightToCLMultFront_file = open(os.path.join(dataPath, "height_front_CL.lut"))
     for line in heightToCLMultFront_file.readlines():
         if line.strip() == "":
             continue
@@ -179,7 +181,7 @@ def loadCarInfo():
 
     max_val = 0
     #get diffuser height mult file
-    heightToCLMultDiff_file = open(installPath + carPath + car + "\\data\\height_diffuser_CL.lut")
+    heightToCLMultDiff_file = open(os.path.join(dataPath, "height_diffuser_CL.lut"))
     for line in heightToCLMultDiff_file.readlines():
         if line.strip() == "":
             continue
