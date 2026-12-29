@@ -18,7 +18,7 @@ def log(msg):
 
 def load_config():
     global buttons
-    # with open("C:\\Program Files (x86)\\Steam\\steamapps\\common\\assettocorsa\\apps\\python\\button_box\\buttons.config", "r") as config:
+    # AC resolves this path from the game root.
     with open("apps/python/button_box/buttons.config", "r") as config:
         for line in config.readlines():
             if line[0] == "#":

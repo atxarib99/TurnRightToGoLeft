@@ -86,7 +86,8 @@ def loadMyTireData():
     global tyreData
     carName = ac.getCarName(0)
     tyreCompound = ac.getCarTyreCompound(0)
-    tyreDataPath = "C:\\Program Files (x86)\\Steam\\steamapps\\common\\assettocorsa\\content\\cars\\" + carName + "\\data\\tyres.ini"
+    gameRoot = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+    tyreDataPath = os.path.join(gameRoot, "content", "cars", carName, "data", "tyres.ini")
     tyreData = {}
     try:
         f = open(tyreDataPath, 'r')
